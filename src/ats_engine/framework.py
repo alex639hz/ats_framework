@@ -4,7 +4,7 @@ import logging
 import queue
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 from ats_engine.constants import DEF_CMD, DEF_OK, DEF_DB_COL_RUNTIME, ENGINE_FLAGS
 from ats_engine.context import Context
@@ -274,10 +274,9 @@ class Framework:
 
     @staticmethod
     def get_time_datetime():
-        return datetime.now()
+        return datetime.now(timezone.utc)
 
 
 framework = Framework()
 framework.start()
-framework.register_runtime()
 framework.apply_engine_flags()

@@ -53,3 +53,8 @@ See [examples/project_example.py](examples/project_example.py) for the procedure
 and route implementation, and [examples/main.py](examples/main.py) for the entry
 point. The example API listens on `http://127.0.0.1:8088`; its project routes are
 available under `/example` (for example, `/example/config`).
+
+## Rebuilding after changes
+
+See [docs/REBUILD.md](docs/REBUILD.md) for how to pick up framework changes, fix a
+stale editable install, update dependent projects, and build a wheel.
