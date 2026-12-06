@@ -22,12 +22,7 @@ class ProjectExample:
             "description": "Example project",
         }
         self.router = self.build_router()
-
-        dut_test = self.build_dut_test()
-        final_procedure = dut_test
-
-        final_procedure.start()
-        framework.procedure_append(final_procedure)
+        framework.api_router_add(self.router, prefix="/example", tags=["example"])
 
     def build_router(self) -> APIRouter:
         """Project-specific API routes; registered by main.py via framework.api_router_add."""
@@ -44,11 +39,10 @@ class ProjectExample:
 
         return router
 
-    def build_dut_test(self):
-        dut_flow_build = ProcedureBuilder("dut_test")
-        dut_flow_build.step_call(self.runtime_example)
-        dut_flow = dut_flow_build.generate_procedure()
-        return dut_flow
+    def export_project_to_engine(self):
+        build = ProcedureBuilder("dut_test")
+        build.step_call(self.runtime_example)
+        build.export()
 
     def runtime_example(self, step_interface: StepInterface):
         procedure, args = Utils.extract_step_interface(step_interface)

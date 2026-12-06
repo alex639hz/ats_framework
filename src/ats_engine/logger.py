@@ -5,6 +5,7 @@ from logging.handlers import QueueHandler, QueueListener, RotatingFileHandler
 from pathlib import Path
 from typing import Any
 from ats_engine.constants import *
+
 from ats_engine.types import Args, LogInterface
 from ats_engine.utils import Utils
 
@@ -13,8 +14,9 @@ from ats_engine.utils import Utils
 # =========================
 file_prefix = Utils.timestamp_prefix()
 file_prefix = "test"
+LOG_FOLDER = Path("c:/ats_log")
 LOG_FILE = LOG_FOLDER / f"{file_prefix}.log"
-DELETE_LOG_ON_STARTUP = True
+DELETE_LOG_ON_STARTUP = False
 
 LOG_LEVEL_CONSOLE = logging.INFO
 LOG_LEVEL_FILE = logging.INFO
@@ -83,7 +85,10 @@ def setup_logging(q_log):
     LOG_FOLDER.mkdir(parents=True, exist_ok=True)
 
     if DELETE_LOG_ON_STARTUP and LOG_FILE.exists():
-        LOG_FILE.unlink()
+        try:
+            LOG_FILE.unlink()
+        except PermissionError:
+            print(f"log file in use, appending instead: {LOG_FILE}")
 
     file_handler = RotatingFileHandler(
         filename=str(LOG_FILE),

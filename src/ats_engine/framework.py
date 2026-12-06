@@ -278,5 +278,5 @@ class Framework:
 
 
 framework = Framework()
-framework.start()
 framework.apply_engine_flags()
+framework.start()
