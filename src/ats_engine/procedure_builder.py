@@ -10,8 +10,6 @@ from ats_engine.step_functions import step_functions
 from ats_engine.procedure import Procedure
 from ats_engine.framework import framework
 
-# if TYPE_CHECKING:
-
 
 class ProcedureBuilder:
 
@@ -33,11 +31,13 @@ class ProcedureBuilder:
 
         return procedure
 
-    # def step_framework_exit(self, msg="", label=""):
-    #     self.append_step_by_elements(STEP.FRAMEWORK_EXIT, {"msg": msg}, label)
+    def export(self, set_start=True, append_to_engine=True) -> None:
+        proc = self.generate_procedure()
+        if set_start:
+            proc.start()
 
-    # def step_procedure_stop(self, msg="", label=""):
-    #     self.append_step_by_elements(STEP.PROCEDURE_STOP, {"msg": msg}, label)
+        if append_to_engine:
+            framework.procedure_append(proc)
 
     def insert_procedure(self, procedure_to_insert: Procedure):
         for step in procedure_to_insert._steps:
