@@ -27,9 +27,28 @@ class Step:
     def build_log(self, procedure, log):
         pass
 
-    def log(self, procedure, log: str | LogInterface):
-        params = procedure.log_build(log)
-        procedure.logger.info("-", extra=params)
+    def log(self, procedure: Procedure, log: str | LogInterface):
+        step = procedure.get_active_step()
+        if log == None:
+            return
+
+        if isinstance(log, str):
+            msg = log
+            args = None
+        elif isinstance(log, dict):
+            msg = log["msg"]
+            args = log["args"]
+        else:
+            raise Exception()
+
+        params = {
+            "params": {"proc": self.label, "op": step.op.value, "step": step.label}
+        }
+
+        if args:
+            params["params"]["args"] = args
+
+        procedure.logger.info(msg, extra=params)
 
     def get_arg(self, key):
         return self.args.get(key)

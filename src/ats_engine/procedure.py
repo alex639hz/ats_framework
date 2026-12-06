@@ -155,7 +155,9 @@ class Procedure:
         self.framework.pipe_eng.element_push(cmd, args)
 
     def push_stop_request(self):
-        self.framework.pipe_eng.element_push(DEF_CMD.PROCEDURE_STOP, {"procedure": self})
+        self.framework.pipe_eng.element_push(
+            DEF_CMD.PROCEDURE_STOP, {"procedure": self}
+        )
 
     def call_init(self):
         self.framework.pipe_eng.element_push(
@@ -239,34 +241,6 @@ class Procedure:
     def _increase_index(self):
         self._index += 1
         return self
-
-    def log_build(self, log: str | LogInterface):
-        step = self.get_active_step()
-        if log == None:
-            return
-
-        if isinstance(log, str):
-            msg = log
-            args = None
-        elif isinstance(log, dict):
-            msg = log["msg"]
-            args = log["args"]
-        else:
-            raise Exception()
-
-        params = {
-            "params": {
-                "proc": self.label,
-                "op": step.op.value,
-                "step": step.label,
-                "msg": msg,
-            }
-        }
-
-        if args:
-            params["params"]["args"] = args
-
-        return params
 
 
 class Procedures:
