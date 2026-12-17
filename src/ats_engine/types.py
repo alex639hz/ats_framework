@@ -16,3 +16,8 @@ class StepInterface(TypedDict):
 class LogInterface(TypedDict):
     msg: str
     args: Args
+
+def extract_step_interface(step_interface: StepInterface):
+    procedure = step_interface["procedure"]
+    args = step_interface["args"]
+    return (procedure, args)

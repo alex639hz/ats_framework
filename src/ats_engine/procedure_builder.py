@@ -31,13 +31,15 @@ class ProcedureBuilder:
 
         return procedure
 
-    def export(self, set_start=True, append_to_engine=True) -> None:
+    def export(self, set_start=True, append=True):
         proc = self.generate_procedure()
         if set_start:
             proc.start()
 
-        if append_to_engine:
+        if append:
             framework.procedure_append(proc)
+        
+        return proc
 
     def insert_procedure(self, procedure_to_insert: Procedure):
         for step in procedure_to_insert._steps:
