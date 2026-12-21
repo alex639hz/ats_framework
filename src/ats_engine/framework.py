@@ -28,8 +28,7 @@ class Framework:
         self.pipe_timer = Pipeline(DEF_Q_SIZE, "timer")
         self.pipe_log = Pipeline(DEF_Q_SIZE, "timer")
         self.event_shutdown = threading.Event()
-        self._procedure_list: list[Procedure] = []
-        self._procedure_dict: dict[str, dict] = {}
+        self._procedure_dict: dict[str, Procedure] = {}
         self.context: Context = Context(self)
         self.context.attribute_set("start_time", self.get_time_datetime())
         self.server = Server()
@@ -100,6 +99,12 @@ class Framework:
     def get_label(self):
         return "framework 0.0.1"
 
+    def is_procedure_exist(self, label, throw_if_not_exist=False) -> bool:
+        is_exist = label in self._procedure_dict
+        if throw_if_not_exist and not is_exist:
+            raise Exception(f"Procedure '{label}' not exists.")
+        return is_exist
+
     def _command_processor(self, element):
         command = DEF_CMD(element["command"])
         payload = element["payload"]
@@ -120,26 +125,35 @@ class Framework:
         def add_new_procedure(args={}):
             procedure: Procedure = args["procedure"]
             procedure_label = procedure.label
-            is_exist = self._procedure_dict.get(procedure_label)
-            if is_exist != None:
+            if self.is_procedure_exist(procedure_label):
                 raise Exception(
-                    f"Procedure with label '{procedure_label}' already exists."
+                    f"Failed add_new_procedure. Procedure '{procedure_label}' already exists."
                 )
             procedure.framework_set(self)
-            self._procedure_list.append(procedure)
-            index = len(self._procedure_list) - 1
-            self._procedure_dict[procedure_label] = {"index": index}
+            self._procedure_dict[procedure_label] = procedure
             return DEF_OK
 
         def delete_procedure(args={}):
             procedure: Procedure = args["procedure"]
             procedure_label = procedure.label
-            is_exist = self._procedure_dict.get(procedure_label)
-            if is_exist == None:
-                raise Exception(f"ERR delete_procedure: {procedure_label}")
-            index = self._procedure_dict[procedure_label]["index"]
-            del self._procedure_list[index]
+            if not self.is_procedure_exist(procedure_label):
+                raise Exception(
+                    f"Failed delete_procedure. Procedure '{procedure_label}' not exists."
+                )
             del self._procedure_dict[procedure_label]
+            return DEF_OK
+
+        def procedure_replace_steps(args={}):
+            """Copy the steps of args["procedure"] into the registered procedure
+            labelled args["destination"] (defaults to the source's own label)."""
+            source: Procedure = args["procedure"]
+            destination_label = args.get("destination") or source.label
+            destination = self._procedure_dict.get(destination_label)
+            if destination is None:
+                raise Exception(
+                    f"ERR replace_procedure_steps: procedure '{destination_label}' not found"
+                )
+            destination.steps_replace(source.steps_get())
             return DEF_OK
 
         def exit(args={}):
@@ -188,19 +202,18 @@ class Framework:
             DEF_CMD.PROCEDURE_APPEND: add_new_procedure,
             DEF_CMD.PROCEDURE_DELETE: delete_procedure,
             DEF_CMD.PROCEDURE_AWAKE: procedure_awake,
+            DEF_CMD.PROCEDURE_REPLACE_STEPS: procedure_replace_steps,
             DEF_CMD.FRAMEWORK_EXIT: exit,
         }
         return func_dict[func_name]
 
     def _procedure_loop(self):
-        for procedure in self._procedure_list:
+        for procedure in list(self._procedure_dict.values()):
             should_run = procedure.is_running()
-            self._procedure_processor(procedure) if should_run else None
+            if should_run:
+                procedure.execute(self)
 
         return
-
-    def _procedure_processor(self, procedure: Procedure):
-        procedure.execution_processor(self)
 
     def call_shutdown(self, msg=""):
         """Request framework shutdown by enqueueing the exit command."""
@@ -220,15 +233,29 @@ class Framework:
         }
         self.logger.info("CMD", extra=params)
 
-    def procedure_append(self, procedure: Procedure):
+    def request_procedure_append(self, procedure: Procedure):
         self.pipe_eng.element_push(DEF_CMD.PROCEDURE_APPEND, {"procedure": procedure})
 
-    def procedure_delete(self, procedure: Procedure):
+    def request_procedure_delete(self, procedure: Procedure):
         self.pipe_eng.element_push(DEF_CMD.PROCEDURE_DELETE, {"procedure": procedure})
 
+    def request_procedure_replace_steps(
+        self, procedure: Procedure, destination_label: str | None = None
+    ):
+        """Queue replacing the steps of the registered procedure `destination_label`
+        (default: procedure.label) with the steps of `procedure`."""
+        self.pipe_eng.element_push(
+            DEF_CMD.PROCEDURE_REPLACE_STEPS,
+            {"procedure": procedure, "destination": destination_label},
+        )
+
     def procedure_get_by_label(self, label) -> Procedure:
-        index = self._procedure_dict[label]["index"]
-        return self._procedure_list[index]
+        """Raises KeyError if no procedure with this label is registered."""
+        return self._procedure_dict[label]
+
+    def procedures_get(self) -> list[Procedure]:
+        """Registered procedures, in registration order."""
+        return list(self._procedure_dict.values())
 
     def wait_shutdown(self):
         while not self.event_shutdown.is_set():

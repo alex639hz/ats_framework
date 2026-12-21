@@ -37,8 +37,8 @@ class ProcedureBuilder:
             proc.start()
 
         if append:
-            framework.procedure_append(proc)
-        
+            framework.request_procedure_append(proc)
+
         return proc
 
     def insert_procedure(self, procedure_to_insert: Procedure):

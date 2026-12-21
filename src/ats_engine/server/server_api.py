@@ -20,7 +20,9 @@ def start(proc_name: str):
     try:
         procedure = framework.procedure_get_by_label(proc_name)
     except KeyError:
-        raise HTTPException(status_code=404, detail=f"Procedure '{proc_name}' not found")
+        raise HTTPException(
+            status_code=404, detail=f"Procedure '{proc_name}' not found"
+        )
 
     # queue the start on the engine thread (the engine is single-threaded)
     procedure.push_start_request()
@@ -34,7 +36,9 @@ def stop(proc_name: str):
     try:
         procedure = framework.procedure_get_by_label(proc_name)
     except KeyError:
-        raise HTTPException(status_code=404, detail=f"Procedure '{proc_name}' not found")
+        raise HTTPException(
+            status_code=404, detail=f"Procedure '{proc_name}' not found"
+        )
 
     # queue the stop on the engine thread (the engine is single-threaded)
     procedure.push_stop_request()
@@ -103,7 +107,12 @@ def get_config(server_id):
         )
 
 
-# TODO
+""" 
+TODO define this api, usually id is a procedure name and not int value 
+and what is the purpose of the api - is it in use???
+"""
+
+
 @server.get("/proc/{id}")
 def get_procedure(id):
     if not id or not isinstance(id, str):
@@ -113,10 +122,10 @@ def get_procedure(id):
 
     try:
         procedure_id = int(id)
-        max = len(framework._procedure_list)
-        if procedure_id < 0 or procedure_id > max:
-            raise ValueError(f"id must be 0..{max}")
-        procedure = framework._procedure_list[procedure_id]
+        procedures = framework.procedures_get()
+        if procedure_id < 0 or procedure_id >= len(procedures):
+            raise ValueError(f"id must be 0..{len(procedures) - 1}")
+        procedure = procedures[procedure_id]
         return {"status": "success", "procedure": procedure}
     except ValueError:
         raise HTTPException(
