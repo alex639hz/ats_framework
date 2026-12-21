@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from ats_engine.framework import Framework
 
 SHOULD_LOG_STEP = True
+IGNORE_SLEEP = -1.0
 
 
 class Procedure:
@@ -30,7 +31,7 @@ class Procedure:
         # stopped from outside (API); sleep timers must not wake it until resumed
         self._is_halted = False
         self._is_first_run = True
-        self._nextstate = self.nextstate_init()
+        self._nextstate = (DEF_NEXTSTATE_OP.INIT, None)
 
         # public
         self.logger: logging.Logger  # = logging.getLogger("[procedure]")
@@ -53,7 +54,7 @@ class Procedure:
             raise Exception(f"missing worker in active step")
         return worker
 
-    def execution_processor(self, framework: Framework):
+    def execute(self, framework: Framework):
         step = self.get_active_step()
         self.nextstate_next()
 
@@ -88,6 +89,20 @@ class Procedure:
 
     def add_steps(self, new_steps: list[Step]):
         self._steps.extend(new_steps)
+        return self
+
+    def steps_get(self) -> list[Step]:
+        return list(self._steps)
+
+    def steps_replace(self, new_steps: list[Step]):
+        """Replace all steps and restart from the first step on the next run."""
+        self._steps = list(new_steps)
+        self._index = 0
+        # when called from inside a running step, the pending NEXT would be applied
+        # to the new step list (advancing past step 0, or halting if it is the last
+        # step); pin the next state to step 0 instead
+        self.nextstate_set(DEF_NEXTSTATE_OP.JUMP, 0)
+        self.reset_is_first_run()
         return self
 
     def get_step_by_label(self, label: str):
@@ -164,6 +179,12 @@ class Procedure:
             DEF_CMD.PROCEDURE_INIT, {"procedure": self}
         )
 
+    def sleep_if_required(self, sleep_seconds=IGNORE_SLEEP):
+        """set procedure is_running to False if sleep_seconds is a number above zero"""
+        if sleep_seconds and sleep_seconds > 0:
+            self.stop()
+            self.push_awake_request(sleep_seconds)
+
     def _nextstate_processor(self):
 
         final_index = len(self._steps) - 1
@@ -174,7 +195,9 @@ class Procedure:
         if nextstate_op == DEF_NEXTSTATE_OP.NEXT and is_index_range_ok:
             self._increase_index()
         elif nextstate_op == DEF_NEXTSTATE_OP.NEXT and not is_index_range_ok:
-            self.stop()
+            # past the last step: halt (not just stop) so a pending sleep timer
+            # from nextstate_next(sleep_seconds=...) cannot wake it up again
+            self.halt()
         elif nextstate_op == DEF_NEXTSTATE_OP.STAY:
             pass
         elif nextstate_op == DEF_NEXTSTATE_OP.INIT:
@@ -193,44 +216,44 @@ class Procedure:
 
         return self
 
-    def nextstate_init(self, sleep_seconds=None):
-        self.push_awake_request(sleep_seconds)
-        self._nextstate = (DEF_NEXTSTATE_OP.INIT, None)
-        return self._nextstate
+    # def nextstate_init(self, sleep_seconds=None):
+    # self.push_awake_request(sleep_seconds)
+    # self._nextstate = (DEF_NEXTSTATE_OP.INIT, None)
+    # return self._nextstate
 
-    def nextstate_set(self, nextstate_op: DEF_NEXTSTATE_OP, idx=0):
+    def nextstate_set(self, nextstate_op: DEF_NEXTSTATE_OP, idx=None):
         self._nextstate = (nextstate_op, idx)
 
-    def nextstate_next(self, sleep_seconds: float | None = None):
+    def nextstate_next(self, sleep_seconds: float = -1):
         self.nextstate_set(DEF_NEXTSTATE_OP.NEXT)
-        self.push_awake_request(sleep_seconds)
+        self.sleep_if_required(sleep_seconds)
 
-    def nextstate_wait_and_next(self, sleep_seconds: float | None = None):
+    def nextstate_wait_and_next(self, sleep_seconds=IGNORE_SLEEP):
         self.nextstate_set(DEF_NEXTSTATE_OP.NEXT)
-        self.push_awake_request(sleep_seconds)
+        self.sleep_if_required(sleep_seconds)
 
-    def nextstate_sleep_and_repeat(self, seconds: float):
+    def nextstate_sleep_and_repeat(self, sleep_seconds=IGNORE_SLEEP):
         """go to sleep for x seconds and repeat step"""
         self.stop()
         self.nextstate_set(DEF_NEXTSTATE_OP.STAY)
-        self.push_awake_request(seconds)
+        self.sleep_if_required(sleep_seconds)
 
-    def nextstate_stop(self, sleep_seconds=None):
+    def nextstate_stop(self):
         self.stop()
 
-    def nextstate_stay(self, sleep_seconds=None):
-        self.push_awake_request(sleep_seconds)
+    def nextstate_stay(self, sleep_seconds=IGNORE_SLEEP):
         self.nextstate_set(DEF_NEXTSTATE_OP.STAY)
+        self.sleep_if_required(sleep_seconds)
 
-    def nextstate_jump_by_label(self, label: str):
+    def nextstate_jump_by_label(self, label: str, sleep_seconds=IGNORE_SLEEP):
         for index, step in enumerate(self._steps):
             if step.label == label:
                 self.nextstate_set(DEF_NEXTSTATE_OP.JUMP, index)
+                self.sleep_if_required(sleep_seconds)
                 return DEF_OK
         raise Exception(
             f"step with label '{label}' not found in procedure '{self.label}'"
         )
-        # self.nextstate_set(DEF_NEXTSTATE_OP.JUMP, idx)
 
     def nextstate_exit(self, msg=None):
         """call app shutdown"""

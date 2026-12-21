@@ -123,6 +123,8 @@ Useful calls on `framework`:
 | `framework.procedure_append(proc)` | register a procedure with the engine |
 | `framework.procedure_get_by_label("label")` | get a registered procedure by its label |
 | `framework.procedure_delete(proc)` | remove a procedure |
+| `framework.procedure_replace_steps(proc, "label")` | replace the steps of registered procedure `label` (default: `proc.label`) with the steps of `proc`; it restarts from its first step |
+| `framework.procedures_get()` | list the registered procedures |
 | `framework.api_router_add(router, prefix="/x", tags=["x"])` | add your own FastAPI routes |
 | `framework.wait_shutdown()` | block the main thread until shutdown |
 | `framework.call_shutdown(msg)` | request shutdown |
