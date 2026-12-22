@@ -28,7 +28,6 @@ class Step:
         pass
 
     def log(self, procedure: Procedure, log: str | LogInterface):
-        step = procedure.get_active_step()
         if log == None:
             return
 
@@ -42,7 +41,7 @@ class Step:
             raise Exception()
 
         params = {
-            "params": {"proc": self.label, "op": step.op.value, "step": step.label}
+            "params": {"proc": procedure.label, "step": self.label, "op": self.op.value}
         }
 
         if args:
