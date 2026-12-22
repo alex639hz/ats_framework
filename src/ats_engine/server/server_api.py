@@ -14,6 +14,13 @@ logger = logging.getLogger("[framework]")
 server = FastAPI()
 
 
+@server.middleware("http")
+async def trace_requests(request: Request, call_next):
+    """Runs for every API call; set a breakpoint here to inspect requests."""
+    response = await call_next(request)
+    return response
+
+
 @server.post("/start/{proc_name}")
 def start(proc_name: str):
     """Start a procedure by its label, e.g. POST /start/dut_test."""

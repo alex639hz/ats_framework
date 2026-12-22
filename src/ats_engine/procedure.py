@@ -94,6 +94,8 @@ class Procedure:
     def steps_get(self) -> list[Step]:
         return list(self._steps)
 
+    # TODO fix steps_replace to input a procedure and get its steps
+    # from the procedure instead of getting steps using steps_get()
     def steps_replace(self, new_steps: list[Step]):
         """Replace all steps and restart from the first step on the next run."""
         self._steps = list(new_steps)
@@ -112,6 +114,7 @@ class Procedure:
         raise Exception(f"Step with label {label} not found in procedure {self.label}")
 
     def is_running(self):
+        """returns is_running state"""
         return self._is_running
 
     def is_first_run(self):
