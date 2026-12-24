@@ -104,6 +104,7 @@ class DEF_NEXTSTATE_OP(Enum):
 
     INIT = "INIT"  # init current procedure
     EXIT = "EXIT"  # remove procedure from framework
+    COMPLETE = "COMPLETE"  # procedure is done: halt and remove it
     STAY = "STAY"  # repeat current step again
     NEXT = "NEXT"  # continue to next state
     JUMP = "JUMP"  # jump to step by label

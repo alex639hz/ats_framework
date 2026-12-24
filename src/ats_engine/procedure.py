@@ -149,8 +149,8 @@ class Procedure:
         self._is_halted = False
         return self.start()
 
-    def push_awake_request(self, sleep_seconds=None):
-        if sleep_seconds != None:
+    def push_awake_request(self, sleep_seconds=0):
+        if sleep_seconds > 0:
             start_at = self.framework.get_time_monotonic()
 
             cmd = DEF_CMD.PROCEDURE_AWAKE.value
@@ -198,9 +198,10 @@ class Procedure:
         if nextstate_op == DEF_NEXTSTATE_OP.NEXT and is_index_range_ok:
             self._increase_index()
         elif nextstate_op == DEF_NEXTSTATE_OP.NEXT and not is_index_range_ok:
-            # past the last step: halt (not just stop) so a pending sleep timer
-            # from nextstate_next(sleep_seconds=...) cannot wake it up again
-            self.halt()
+            # past the last step: the procedure is complete
+            self._complete()
+        elif nextstate_op == DEF_NEXTSTATE_OP.COMPLETE:
+            self._complete()
         elif nextstate_op == DEF_NEXTSTATE_OP.STAY:
             pass
         elif nextstate_op == DEF_NEXTSTATE_OP.INIT:
@@ -231,15 +232,15 @@ class Procedure:
         self.nextstate_set(DEF_NEXTSTATE_OP.NEXT)
         self.sleep_if_required(sleep_seconds)
 
-    def nextstate_wait_and_next(self, sleep_seconds=IGNORE_SLEEP):
-        self.nextstate_set(DEF_NEXTSTATE_OP.NEXT)
-        self.sleep_if_required(sleep_seconds)
-
     def nextstate_sleep_and_repeat(self, sleep_seconds=IGNORE_SLEEP):
         """go to sleep for x seconds and repeat step"""
         self.stop()
         self.nextstate_set(DEF_NEXTSTATE_OP.STAY)
         self.sleep_if_required(sleep_seconds)
+
+    def nextstate_complete(self):
+        """finish the procedure after this step and remove it from the framework"""
+        self.nextstate_set(DEF_NEXTSTATE_OP.COMPLETE)
 
     def nextstate_stop(self):
         self.stop()
@@ -266,6 +267,16 @@ class Procedure:
 
     def _increase_index(self):
         self._index += 1
+        return self
+
+    def _complete(self):
+        """Last step done: halt (not just stop) so a pending sleep timer from
+        nextstate_next(sleep_seconds=...) cannot wake it up again, then queue its
+        removal from the framework. The removal goes through the engine queue so
+        it runs after the current procedure loop, not while it iterates."""
+        self.halt()
+        self.framework.log_msg(f"procedure '{self.label}' completed")
+        self.framework.request_procedure_delete(self)
         return self
 
 

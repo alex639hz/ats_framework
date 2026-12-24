@@ -136,10 +136,15 @@ class Framework:
         def delete_procedure(args={}):
             procedure: Procedure = args["procedure"]
             procedure_label = procedure.label
-            if not self.is_procedure_exist(procedure_label):
-                raise Exception(
-                    f"Failed delete_procedure. Procedure '{procedure_label}' not exists."
+            # match the object, not just the label: a completed procedure queues its
+            # own delete, and by then it may already be gone or replaced by a new
+            # procedure with the same label. Log instead of raising, since an
+            # exception here would kill the engine thread.
+            if self._procedure_dict.get(procedure_label) is not procedure:
+                self.log_msg(
+                    f"delete_procedure: procedure '{procedure_label}' not registered, skipped"
                 )
+                return DEF_OK
             del self._procedure_dict[procedure_label]
             return DEF_OK
 
@@ -249,11 +254,11 @@ class Framework:
             {"procedure": procedure, "destination": destination_label},
         )
 
-    def procedure_get_by_label(self, label) -> Procedure:
+    def get_procedure_by_label(self, label) -> Procedure:
         """Raises KeyError if no procedure with this label is registered."""
         return self._procedure_dict[label]
 
-    def procedures_get(self) -> list[Procedure]:
+    def get_all_procedures(self) -> list[Procedure]:
         """Registered procedures, in registration order."""
         return list(self._procedure_dict.values())
 

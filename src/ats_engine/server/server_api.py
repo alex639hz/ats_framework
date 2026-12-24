@@ -25,7 +25,7 @@ async def trace_requests(request: Request, call_next):
 def start(proc_name: str):
     """Start a procedure by its label, e.g. POST /start/dut_test."""
     try:
-        procedure = framework.procedure_get_by_label(proc_name)
+        procedure = framework.get_procedure_by_label(proc_name)
     except KeyError:
         raise HTTPException(
             status_code=404, detail=f"Procedure '{proc_name}' not found"
@@ -41,7 +41,7 @@ def start(proc_name: str):
 def stop(proc_name: str):
     """Stop a procedure by its label, e.g. POST /stop/dut_test. Resume with /start."""
     try:
-        procedure = framework.procedure_get_by_label(proc_name)
+        procedure = framework.get_procedure_by_label(proc_name)
     except KeyError:
         raise HTTPException(
             status_code=404, detail=f"Procedure '{proc_name}' not found"
@@ -129,7 +129,7 @@ def get_procedure(id):
 
     try:
         procedure_id = int(id)
-        procedures = framework.procedures_get()
+        procedures = framework.get_all_procedures()
         if procedure_id < 0 or procedure_id >= len(procedures):
             raise ValueError(f"id must be 0..{len(procedures) - 1}")
         procedure = procedures[procedure_id]
